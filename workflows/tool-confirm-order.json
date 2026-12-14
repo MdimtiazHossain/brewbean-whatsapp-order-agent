@@ -1,6 +1,6 @@
 {
   "id": "BbdToolConfirm01",
-  "name": "BBD tool - confirm_order",
+  "name": "BB tool - confirm_order",
   "nodes": [
     {
       "parameters": {
@@ -32,10 +32,10 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "0hnihkV83mRmnHQ7",
+          "value": "vohuB0wzLy4I7AO0",
           "mode": "list",
-          "cachedResultName": "bbd_quotes",
-          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/0hnihkV83mRmnHQ7"
+          "cachedResultName": "bbw_quotes",
+          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/vohuB0wzLy4I7AO0"
         },
         "returnAll": true
       },
@@ -125,10 +125,10 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "66LfcJkeYQL2hLwq",
+          "value": "jPk3MEhlYE2rY6f2",
           "mode": "list",
-          "cachedResultName": "bbd_orders",
-          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/66LfcJkeYQL2hLwq"
+          "cachedResultName": "bbw_orders",
+          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/jPk3MEhlYE2rY6f2"
         },
         "returnAll": true
       },
@@ -145,7 +145,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst inp = $('Start').first().json;\nconst quote = $('Get quote').all().map(i => i.json).find(q => q.quote_id);\nconst orders = $input.all().map(i => i.json).filter(o => o.order_no);\nconst fail = (error) => [{ json: { ok: false, error } }];\nif (!quote) return fail('This customer has no saved quote. Call prepare_quote first and show the summary to the customer.');\nif (String(quote.phone) !== String(inp.phone)) return fail('That quote belongs to another customer. Make a new quote with prepare_quote.');\nif (Number(quote.created_ms) >= Number(inp.message_ms)) {\n  return fail('The customer has not seen this quote yet. Show the summary and wait for them to say yes in their next message.');\n}\nif (Date.now() - Number(quote.created_ms) > 24 * 3600 * 1000) return fail('This quote is older than 24 hours. Make a new quote.');\nconst done = orders.find(o => o.quote_id === quote.quote_id);\nif (done) return [{ json: { ok: true, already: true, order_no: done.order_no, total_bdt: done.total_bdt, zone: done.zone } }];\nconst max = orders.reduce((m, o) => Math.max(m, Number(String(o.order_no).replace(/\\D/g, '')) || 0), 1000);\nconst order_no = 'BBD-' + (max + 1);\n// Delivery estimate is worked out here, not by the model (Dhaka time = UTC+6).\nconst dk = new Date(Date.now() + 6 * 3600 * 1000);\nconst days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];\nconst plus = (n) => days[(dk.getUTCDay() + n) % 7];\nconst late = dk.getUTCHours() >= 16;\nconst delivery_eta = quote.zone === 'inside_dhaka' ? (late ? `day after tomorrow (${plus(2)}), because it was ordered after 4 pm` : `tomorrow (${plus(1)})`)\n  : quote.zone === 'dhaka_suburbs' ? `in 1-2 days (${plus(1)} or ${plus(2)})` : `in 2-3 days by courier (${plus(2)} or ${plus(3)})`;\nreturn [{ json: { ok: true, already: false, order_no, phone: quote.phone, customer_name: quote.customer_name, address: quote.address,\n  zone: quote.zone, items_json: quote.items_json, subtotal_bdt: quote.subtotal_bdt, delivery_bdt: quote.delivery_bdt,\n  total_bdt: quote.total_bdt, payment: 'cash on delivery', status: 'new', quote_id: quote.quote_id, created_ms: Date.now(), delivery_eta } }];\n"
+        "jsCode": "\nconst inp = $('Start').first().json;\nconst quote = $('Get quote').all().map(i => i.json).find(q => q.quote_id);\nconst orders = $input.all().map(i => i.json).filter(o => o.order_no);\nconst fail = (error) => [{ json: { ok: false, error } }];\nif (!quote) return fail('This customer has no saved quote. Call prepare_quote first and show the summary to the customer.');\nif (String(quote.phone) !== String(inp.phone)) return fail('That quote belongs to another customer. Make a new quote with prepare_quote.');\nif (Number(quote.created_ms) >= Number(inp.message_ms)) {\n  return fail('The customer has not seen this quote yet. Show the summary and wait for them to say yes in their next message.');\n}\nif (Date.now() - Number(quote.created_ms) > 24 * 3600 * 1000) return fail('This quote is older than 24 hours. Make a new quote.');\nconst done = orders.find(o => o.quote_id === quote.quote_id);\nif (done) return [{ json: { ok: true, already: true, order_no: done.order_no, total_usd: done.total_usd, zone: done.zone } }];\nconst max = orders.reduce((m, o) => Math.max(m, Number(String(o.order_no).replace(/\\D/g, '')) || 0), 1000);\nconst order_no = 'BB-' + (max + 1);\n// Delivery estimate is worked out here, not by the model (US Eastern time).\nconst et = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));\nconst isWeekday = (d) => d.getDay() !== 0 && d.getDay() !== 6;\nconst addBiz = (d, n) => { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (isWeekday(x)) n--; } return x; };\nconst fmt = (d) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });\n// shipping day: today if a weekday before 2 pm, else the next business day\nconst ship = (isWeekday(et) && et.getHours() < 14) ? et : addBiz(et, 1);\nconst [a, b] = quote.zone === 'express' ? [1, 2] : [3, 5];\nconst delivery_eta = `${fmt(addBiz(ship, a))} - ${fmt(addBiz(ship, b))} (${quote.zone} shipping)`;\nconst payment_link = `https://demo.askmih.com/pay/${order_no}`;\nreturn [{ json: { ok: true, already: false, order_no, phone: quote.phone, customer_name: quote.customer_name, address: quote.address,\n  zone: quote.zone, items_json: quote.items_json, subtotal_usd: quote.subtotal_usd, shipping_usd: quote.shipping_usd,\n  total_usd: quote.total_usd, payment: 'card link sent', status: 'awaiting payment', quote_id: quote.quote_id, created_ms: Date.now(), delivery_eta, payment_link } }];\n"
       },
       "name": "Check quote",
       "type": "n8n-nodes-base.code",
@@ -195,10 +195,10 @@
       "parameters": {
         "dataTableId": {
           "__rl": true,
-          "value": "66LfcJkeYQL2hLwq",
+          "value": "jPk3MEhlYE2rY6f2",
           "mode": "list",
-          "cachedResultName": "bbd_orders",
-          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/66LfcJkeYQL2hLwq"
+          "cachedResultName": "bbw_orders",
+          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/jPk3MEhlYE2rY6f2"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -209,9 +209,9 @@
             "address": "={{ $json.address }}",
             "zone": "={{ $json.zone }}",
             "items_json": "={{ $json.items_json }}",
-            "subtotal_bdt": "={{ $json.subtotal_bdt }}",
-            "delivery_bdt": "={{ $json.delivery_bdt }}",
-            "total_bdt": "={{ $json.total_bdt }}",
+            "subtotal_usd": "={{ $json.subtotal_usd }}",
+            "shipping_usd": "={{ $json.shipping_usd }}",
+            "total_usd": "={{ $json.total_usd }}",
             "payment": "={{ $json.payment }}",
             "status": "={{ $json.status }}",
             "quote_id": "={{ $json.quote_id }}",
@@ -274,8 +274,8 @@
               "canBeUsedToMatch": true
             },
             {
-              "id": "subtotal_bdt",
-              "displayName": "subtotal_bdt",
+              "id": "subtotal_usd",
+              "displayName": "subtotal_usd",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -283,8 +283,8 @@
               "canBeUsedToMatch": true
             },
             {
-              "id": "delivery_bdt",
-              "displayName": "delivery_bdt",
+              "id": "shipping_usd",
+              "displayName": "shipping_usd",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -292,8 +292,8 @@
               "canBeUsedToMatch": true
             },
             {
-              "id": "total_bdt",
-              "displayName": "total_bdt",
+              "id": "total_usd",
+              "displayName": "total_usd",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -353,7 +353,7 @@
     {
       "parameters": {
         "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "=🛒 New WhatsApp order {{ $('Check quote').item.json.order_no }}\n{{ JSON.parse($('Check quote').item.json.items_json).map(l => l.qty + ' x ' + l.name + (l.grind !== 'not applicable' ? ' (' + l.grind + ')' : '')).join('\\n') }}\nTotal: {{ $('Check quote').item.json.total_bdt }} tk (COD)\n{{ $('Check quote').item.json.customer_name }}, +{{ $('Check quote').item.json.phone }}\n{{ $('Check quote').item.json.address }}",
+        "text": "=🛒 New WhatsApp order {{ $('Check quote').item.json.order_no }}\n{{ JSON.parse($('Check quote').item.json.items_json).map(l => l.qty + ' x ' + l.name + (l.grind !== 'not applicable' ? ' (' + l.grind + ')' : '')).join('\\n') }}\nTotal: ${{ $('Check quote').item.json.total_usd.toFixed(2) }} ({{ $('Check quote').item.json.zone }} shipping, payment link sent)\n{{ $('Check quote').item.json.customer_name }}, +{{ $('Check quote').item.json.phone }}\n{{ $('Check quote').item.json.address }}",
         "additionalFields": {
           "appendAttribution": false
         }
@@ -382,7 +382,7 @@
               "id": "r",
               "name": "response",
               "type": "string",
-              "value": "=ORDER CREATED: {{ $('Check quote').item.json.order_no }}, total {{ $('Check quote').item.json.total_bdt }} tk, cash on delivery. Expected delivery: {{ $('Check quote').item.json.delivery_eta }}. Tell the customer the order number, total and this expected delivery (don't change it)."
+              "value": "=ORDER CREATED: {{ $('Check quote').item.json.order_no }}, total ${{ $('Check quote').item.json.total_usd.toFixed(2) }}. Payment link (card, Apple Pay, Google Pay): {{ $('Check quote').item.json.payment_link }}. Expected delivery: {{ $('Check quote').item.json.delivery_eta }}. Tell the customer the order number, total, payment link and this expected delivery (don't change them). The order ships after payment."
             }
           ]
         },
@@ -405,7 +405,7 @@
               "id": "r",
               "name": "response",
               "type": "string",
-              "value": "={{ $json.already ? 'ORDER ALREADY CREATED: ' + $json.order_no + ', total ' + $json.total_bdt + ' tk. Do not create it again.' : 'NOT CREATED: ' + $json.error }}"
+              "value": "={{ $json.already ? 'ORDER ALREADY CREATED: ' + $json.order_no + ', total $' + Number($json.total_usd).toFixed(2) + '. Payment link: https://demo.askmih.com/pay/' + $json.order_no + '. Do not create it again.' : 'NOT CREATED: ' + $json.error }}"
             }
           ]
         },
@@ -538,7 +538,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Asia/Dhaka",
+    "timezone": "America/New_York",
     "errorWorkflow": "lfQDp6PwZVXho4Sl"
   },
   "active": false,

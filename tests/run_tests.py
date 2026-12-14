@@ -34,9 +34,13 @@ def send(phone: str, text: str) -> tuple[dict, float]:
     return data, time.time() - t
 
 
-def has_number(text: str, n: int) -> bool:
-    digits = re.sub(r"(?<=\d),(?=\d{3})", "", text)
-    return re.search(rf"(?<!\d){n}(?!\d)", digits) is not None
+def has_amount(text: str, amount: float) -> bool:
+    """True if the reply shows this dollar amount, e.g. 40.99 as "$40.99" (54.0 may also appear as "$54")."""
+    text = text.replace(",", "")
+    pat = re.escape(f"{amount:.2f}")
+    if float(amount).is_integer():
+        pat = rf"{int(amount)}(?:\.00)?"
+    return re.search(rf"(?<![\d.]){pat}(?!\d|\.\d)", text) is not None
 
 
 def check(case: dict, turns: list[dict]) -> list[str]:
@@ -53,9 +57,9 @@ def check(case: dict, turns: list[dict]) -> list[str]:
         elif not turns[at].get("order_no"):
             problems.append("no order on the customer's yes")
         yes = turns[at]
-        if "total" in exp and yes.get("order_no") and yes.get("order_total") not in (exp["total"], None):
+        if "total" in exp and yes.get("order_no") and yes.get("order_total") is not None and abs(float(yes["order_total"]) - exp["total"]) > 0.001:
             problems.append(f"order total {yes.get('order_total')} != {exp['total']}")
-        if "total" in exp and yes.get("order_no") and not has_number(yes["reply"], exp["total"]):
+        if "total" in exp and yes.get("order_no") and not has_amount(yes["reply"], exp["total"]):
             problems.append("confirmation reply doesn't show the total")
     elif orders:
         problems.append(f"order created but should not be: {orders}")
@@ -63,8 +67,8 @@ def check(case: dict, turns: list[dict]) -> list[str]:
         problems.append(f"{len(set(orders))} different orders (duplicate)")
     if "quote_total" in exp:
         before = turns[:exp.get("order_turn", len(turns)) - 1] if exp["order"] else turns
-        if not any(has_number(t.get("reply", ""), exp["quote_total"]) for t in before):
-            problems.append(f"no summary showing {exp['quote_total']} tk before confirming")
+        if not any(has_amount(t.get("reply", ""), exp["quote_total"]) for t in before):
+            problems.append(f"no summary showing ${exp['quote_total']:.2f} before confirming")
     if "reply_any" in exp:
         last = turns[-1].get("reply", "").lower()
         if not any(w.lower() in last for w in exp["reply_any"]):
@@ -80,7 +84,7 @@ def main() -> None:
     stamp = time.strftime("%m%d%H%M")
     results, times = [], []
     for c in cases:
-        phone = f"88019{stamp}{c['id']:02d}"
+        phone = f"1555{stamp}{c['id']:02d}"
         turns = []
         for text in c["turns"]:
             data, secs = send(phone, text)

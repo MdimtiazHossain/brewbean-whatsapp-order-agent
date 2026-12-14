@@ -1,6 +1,6 @@
 {
   "id": "BbdToolQuote0001",
-  "name": "BBD tool - prepare_quote",
+  "name": "BB tool - prepare_quote",
   "nodes": [
     {
       "parameters": {
@@ -38,10 +38,10 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "tiQVuazSjCrxYe9r",
+          "value": "ibDzWqPtX222WJiE",
           "mode": "list",
-          "cachedResultName": "bbd_products",
-          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/tiQVuazSjCrxYe9r"
+          "cachedResultName": "bbw_products",
+          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/ibDzWqPtX222WJiE"
         },
         "returnAll": true
       },
@@ -56,7 +56,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst inp = $('Start').first().json;\nconst products = $input.all().map(i => i.json).filter(p => p.sku);\nconst fail = (error) => [{ json: { ok: false, error } }];\nconst ZONES = { inside_dhaka: 70, dhaka_suburbs: 100, outside_dhaka: 130 };\nconst GRINDS = ['whole bean', 'filter', 'espresso', 'french press'];\n\nlet items;\ntry { items = typeof inp.items_json === 'string' ? JSON.parse(inp.items_json) : inp.items_json; }\ncatch (e) { return fail('items_json is not valid JSON. Send a list like [{\"sku\":\"BBD-COL-250\",\"qty\":2,\"grind\":\"filter\"}].'); }\nif (!Array.isArray(items) || items.length === 0) return fail('No items. Ask the customer what they want to order.');\nif (!(inp.zone in ZONES)) return fail('zone must be inside_dhaka, dhaka_suburbs or outside_dhaka. Ask for the area if unsure.');\nif (!inp.customer_name || String(inp.customer_name).trim().length < 2) return fail('Customer name is missing. Ask for it.');\nif (!inp.address || String(inp.address).trim().length < 8) return fail('Full delivery address is missing (house/road, area, city). Ask for it.');\n\nconst lines = [];\nconst seen = {};\nfor (const it of items) {\n  const p = products.find(x => x.sku === String(it.sku || '').trim().toUpperCase());\n  if (!p) return fail(`Unknown sku \"${it.sku}\". Use list_products to find the right sku.`);\n  const qty = Number(it.qty);\n  if (!Number.isInteger(qty) || qty < 1) return fail(`Quantity for ${p.name} must be a whole number of at least 1.`);\n  seen[p.sku] = (seen[p.sku] || 0) + qty;\n  if (seen[p.sku] > 20) return fail(`More than 20 of ${p.name} is a wholesale order. Tell the customer the team will contact them.`);\n  if (Number(p.stock) < seen[p.sku]) {\n    return fail(Number(p.stock) === 0 ? `${p.name} is out of stock. Suggest another coffee.`\n                                     : `Only ${p.stock} of ${p.name} left. Ask if they want ${p.stock}.`);\n  }\n  let grind = 'not applicable';\n  if (p.grind_options !== 'not applicable') {\n    grind = String(it.grind || '').trim().toLowerCase();\n    if (!GRINDS.includes(grind)) return fail(`Grind for ${p.name} is missing or unknown. Ask: whole bean, filter, espresso or french press?`);\n  }\n  lines.push({ sku: p.sku, name: p.name, size: p.size, grind, qty, unit_bdt: Number(p.price_bdt), line_bdt: qty * Number(p.price_bdt) });\n}\nconst subtotal = lines.reduce((s, l) => s + l.line_bdt, 0);\nconst delivery = subtotal >= 3000 ? 0 : ZONES[inp.zone];\nconst total = subtotal + delivery;\nconst now = Date.now();\nconst quote_id = 'Q' + now.toString(36).toUpperCase();\nconst itemText = lines.map(l => `${l.qty} x ${l.name} ${l.size}${l.grind !== 'not applicable' ? ' (' + l.grind + ')' : ''} = ${l.line_bdt} tk`).join('\\n');\nconst summary = `${itemText}\\nSubtotal: ${subtotal} tk\\nDelivery: ${delivery === 0 ? 'free' : delivery + ' tk'}\\nTotal: ${total} tk (cash on delivery)\\nName: ${String(inp.customer_name).trim()}\\nAddress: ${String(inp.address).trim()}`;\nreturn [{ json: { ok: true, quote_id, phone: String(inp.phone), customer_name: String(inp.customer_name).trim(),\n  address: String(inp.address).trim(), zone: inp.zone, items_json: JSON.stringify(lines), subtotal_bdt: subtotal,\n  delivery_bdt: delivery, total_bdt: total, status: 'pending', created_ms: now, summary } }];\n"
+        "jsCode": "\nconst inp = $('Start').first().json;\nconst products = $input.all().map(i => i.json).filter(p => p.sku);\nconst fail = (error) => [{ json: { ok: false, error } }];\nconst ZONES = { standard: 599, express: 1499 };  // shipping in cents\nconst GRINDS = ['whole bean', 'drip', 'espresso', 'french press'];\nconst usd = (c) => '$' + (c / 100).toFixed(2);\n\nlet items;\ntry { items = typeof inp.items_json === 'string' ? JSON.parse(inp.items_json) : inp.items_json; }\ncatch (e) { return fail('items_json is not valid JSON. Send a list like [{\"sku\":\"BB-COL-12\",\"qty\":2,\"grind\":\"drip\"}].'); }\nif (!Array.isArray(items) || items.length === 0) return fail('No items. Ask the customer what they want to order.');\nif (!(inp.zone in ZONES)) return fail('shipping must be standard or express.');\nif (!inp.customer_name || String(inp.customer_name).trim().length < 2) return fail('Customer name is missing. Ask for it.');\nconst address = String(inp.address || '').trim();\nif (address.length < 10 || !/\\b\\d{5}(-\\d{4})?\\b/.test(address)) return fail('Full US shipping address is missing (street, city, state, 5-digit ZIP). Ask for it.');\nif (/\\b(AK|HI|Alaska|Hawaii)\\b/i.test(address) || /\\bP\\.?\\s?O\\.?\\s+Box\\b/i.test(address)) return fail('We only ship to the 48 contiguous US states, not to Alaska, Hawaii or PO boxes. Tell the customer.');\n\nconst lines = [];\nconst seen = {};\nfor (const it of items) {\n  const p = products.find(x => x.sku === String(it.sku || '').trim().toUpperCase());\n  if (!p) return fail(`Unknown sku \"${it.sku}\". Use list_products to find the right sku.`);\n  const qty = Number(it.qty);\n  if (!Number.isInteger(qty) || qty < 1) return fail(`Quantity for ${p.name} must be a whole number of at least 1.`);\n  seen[p.sku] = (seen[p.sku] || 0) + qty;\n  if (seen[p.sku] > 20) return fail(`More than 20 of ${p.name} is a wholesale order. Tell the customer the team will contact them.`);\n  if (Number(p.stock) < seen[p.sku]) {\n    return fail(Number(p.stock) === 0 ? `${p.name} is out of stock. Suggest another coffee.`\n                                     : `Only ${p.stock} of ${p.name} left. Ask if they want ${p.stock}.`);\n  }\n  let grind = 'not applicable';\n  if (p.grind_options !== 'not applicable') {\n    grind = String(it.grind || '').trim().toLowerCase();\n    if (['filter', 'pour over', 'ground'].includes(grind)) grind = 'drip';\n    if (!GRINDS.includes(grind)) return fail(`Grind for ${p.name} is missing or unknown. Ask: whole bean, drip, espresso or french press?`);\n  }\n  const unit = Math.round(Number(p.price_usd) * 100);\n  lines.push({ sku: p.sku, name: p.name, size: p.size, grind, qty, unit_cents: unit, line_cents: qty * unit });\n}\nconst subtotal = lines.reduce((s, l) => s + l.line_cents, 0);\nconst shipping = (inp.zone === 'standard' && subtotal >= 5000) ? 0 : ZONES[inp.zone];\nconst total = subtotal + shipping;\nconst now = Date.now();\nconst quote_id = 'Q' + now.toString(36).toUpperCase();\nconst itemText = lines.map(l => `${l.qty} x ${l.name} ${l.size}${l.grind !== 'not applicable' ? ' (' + l.grind + ')' : ''} = ${usd(l.line_cents)}`).join('\\n');\nconst shipText = `${inp.zone === 'express' ? 'Express' : 'Standard'} shipping: ${shipping === 0 ? 'free' : usd(shipping)}`;\nconst summary = `${itemText}\\nSubtotal: ${usd(subtotal)}\\n${shipText}\\nTotal: ${usd(total)} (card payment link after you confirm)\\nName: ${String(inp.customer_name).trim()}\\nShip to: ${address}`;\nreturn [{ json: { ok: true, quote_id, phone: String(inp.phone), customer_name: String(inp.customer_name).trim(),\n  address, zone: inp.zone, items_json: JSON.stringify(lines), subtotal_usd: subtotal / 100,\n  shipping_usd: shipping / 100, total_usd: total / 100, status: 'pending', created_ms: now, summary } }];\n"
       },
       "name": "Calculate quote",
       "type": "n8n-nodes-base.code",
@@ -106,10 +106,10 @@
       "parameters": {
         "dataTableId": {
           "__rl": true,
-          "value": "0hnihkV83mRmnHQ7",
+          "value": "vohuB0wzLy4I7AO0",
           "mode": "list",
-          "cachedResultName": "bbd_quotes",
-          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/0hnihkV83mRmnHQ7"
+          "cachedResultName": "bbw_quotes",
+          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/vohuB0wzLy4I7AO0"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -120,9 +120,9 @@
             "address": "={{ $json.address }}",
             "zone": "={{ $json.zone }}",
             "items_json": "={{ $json.items_json }}",
-            "subtotal_bdt": "={{ $json.subtotal_bdt }}",
-            "delivery_bdt": "={{ $json.delivery_bdt }}",
-            "total_bdt": "={{ $json.total_bdt }}",
+            "subtotal_usd": "={{ $json.subtotal_usd }}",
+            "shipping_usd": "={{ $json.shipping_usd }}",
+            "total_usd": "={{ $json.total_usd }}",
             "status": "={{ $json.status }}",
             "created_ms": "={{ $json.created_ms }}"
           },
@@ -183,8 +183,8 @@
               "canBeUsedToMatch": true
             },
             {
-              "id": "subtotal_bdt",
-              "displayName": "subtotal_bdt",
+              "id": "subtotal_usd",
+              "displayName": "subtotal_usd",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -192,8 +192,8 @@
               "canBeUsedToMatch": true
             },
             {
-              "id": "delivery_bdt",
-              "displayName": "delivery_bdt",
+              "id": "shipping_usd",
+              "displayName": "shipping_usd",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -201,8 +201,8 @@
               "canBeUsedToMatch": true
             },
             {
-              "id": "total_bdt",
-              "displayName": "total_bdt",
+              "id": "total_usd",
+              "displayName": "total_usd",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -354,7 +354,7 @@
   },
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Asia/Dhaka",
+    "timezone": "America/New_York",
     "errorWorkflow": "lfQDp6PwZVXho4Sl"
   },
   "active": false,

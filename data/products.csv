@@ -1,0 +1,8 @@
+sku,name,size,price_usd,stock,grind_options,notes
+BB-COL-12,Colombia Huila,12 oz,17.50,30,"whole bean, drip, espresso, french press","medium roast; caramel, red apple; best seller"
+BB-ETH-12,Ethiopia Yirgacheffe,12 oz,19.00,20,"whole bean, drip, espresso, french press","light roast; jasmine, lemon"
+BB-BRA-12,Brazil Cerrado,12 oz,15.50,40,"whole bean, drip, espresso, french press","medium-dark; chocolate, nutty; great for espresso and cold brew"
+BB-ESP-12,Night Owl Espresso,12 oz,16.50,25,"whole bean, drip, espresso, french press","espresso blend; dark chocolate, cherry"
+BB-KEN-12,Kenya Nyeri AA,12 oz,22.00,0,"whole bean, drip, espresso, french press",OUT OF STOCK until March
+BB-DRIP-10,Drip Coffee Bags (box of 10),10 bags,12.00,50,not applicable,"Colombia, just add hot water"
+BB-FP-34,French Press 34 oz,34 oz,39.00,3,not applicable,glass and steel; only 3 left

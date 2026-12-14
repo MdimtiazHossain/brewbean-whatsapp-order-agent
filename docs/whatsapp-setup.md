@@ -20,7 +20,7 @@ The agent already runs in n8n. These steps only connect a WhatsApp number to it.
 ## 3. Put the token in n8n (2 min) — only you do this, never share the token
 1. n8n > **Credentials** > open **WhatsApp - Brew & Bean demo (paste your token)**.
 2. Access Token: paste the token. Business Account ID: paste the WhatsApp Business Account ID. Save.
-3. Open the workflow **Brew & Bean Dhaka - WhatsApp link (Meta Cloud API)** > node **Settings** > replace `PASTE_YOUR_PHONE_NUMBER_ID` with the Phone number ID. Save and Publish.
+3. Open the workflow **Brew & Bean - WhatsApp link (Meta Cloud API)** > node **Settings** > replace `PASTE_YOUR_PHONE_NUMBER_ID` with the Phone number ID. Save and Publish.
 
 ## 4. Tell Meta where to send messages (3 min)
 1. Make sure the live-demo tunnel is running. With your own domain on Cloudflare (our setup): `docker compose -f docker-compose.yml -f docker-compose.fixed.yml up -d` in `live-demo`, link `https://demo.askmih.com`. Without a domain: `docker compose up -d` and copy the `https://....trycloudflare.com` link from `docker compose logs cloudflared` (it changes on every restart).
@@ -36,8 +36,8 @@ While the Meta app is in **Development** mode, Meta only sends the dashboard's t
 2. At the top, switch **App Mode** from Development to **Live**. (No App Review is needed for this.)
 
 ## 6. Test
-Send to the test number from your WhatsApp: `2 ta Colombia filter grind chai. Ami Rafi, House 12 Road 5 Dhanmondi Dhaka`
-You get the order summary. Reply `yes` and you get the order number. The order appears in the n8n data table `bbd_orders`, and the owner gets a Telegram alert.
+Send to the test number from your WhatsApp: `2 bags of Colombia ground for drip. Sarah Miller, 120 Main St, Edison, NJ 08817`
+You get the order summary. Reply `yes` and you get the order number, a demo payment link and the expected delivery dates. The order appears in the n8n data table `bbw_orders`, and the owner gets a Telegram alert.
 
 ## If something doesn't work
 - **Verify and save fails:** tunnel not running, or the link changed (a quick tunnel gets a new link on every restart; update the Callback URL).
