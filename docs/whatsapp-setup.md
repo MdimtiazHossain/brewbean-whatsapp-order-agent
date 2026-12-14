@@ -42,6 +42,7 @@ You get the order summary. Reply `yes` and you get the order number. The order a
 ## If something doesn't work
 - **Verify and save fails:** tunnel not running, or the link changed (a quick tunnel gets a new link on every restart; update the Callback URL).
 - **No reply and no new execution in n8n:** the app is still in Development mode (step 5). In Configuration > Webhook fields, the **Test** button next to `messages` should create an execution in n8n; if it does, the link works.
+- **Still no new execution after Live:** the app may not be subscribed to your WhatsApp Business Account. In Graph API Explorer (or an n8n HTTP Request node with the WhatsApp credential) send `POST https://graph.facebook.com/v23.0/YOUR_WABA_ID/subscribed_apps`. It should answer `{"success": true}`. This was the fix in our own setup.
 - **No reply on WhatsApp:** token expired (generate a new one and paste it in the n8n credential), or your number isn't in the **To** list.
 - **Reply only after 24 hours of silence fails:** WhatsApp lets a business send free text only within 24 hours of the customer's last message. That is a WhatsApp rule.
 
