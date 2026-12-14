@@ -23,9 +23,9 @@ The agent already runs in n8n. These steps only connect a WhatsApp number to it.
 3. Open the workflow **Brew & Bean Dhaka - WhatsApp link (Meta Cloud API)** > node **Settings** > replace `PASTE_YOUR_PHONE_NUMBER_ID` with the Phone number ID. Save and Publish.
 
 ## 4. Tell Meta where to send messages (3 min)
-1. Make sure the live-demo tunnel is running (`docker compose up -d` in `live-demo`) and copy its `https://....trycloudflare.com` link.
+1. Make sure the live-demo tunnel is running. With your own domain on Cloudflare (our setup): `docker compose -f docker-compose.yml -f docker-compose.fixed.yml up -d` in `live-demo`, link `https://demo.askmih.com`. Without a domain: `docker compose up -d` and copy the `https://....trycloudflare.com` link from `docker compose logs cloudflared` (it changes on every restart).
 2. In the Meta app: **WhatsApp > Configuration > Webhook > Edit**.
-   - Callback URL: `https://YOUR-TUNNEL.trycloudflare.com/whatsapp`
+   - Callback URL: `https://demo.askmih.com/whatsapp` (or `https://YOUR-TUNNEL.trycloudflare.com/whatsapp`)
    - Verify token: `brewbean-demo-verify`
    - Click **Verify and save**. (n8n answers Meta's check automatically.)
 3. Under **Webhook fields**, click **Subscribe** next to **messages**.
@@ -48,5 +48,5 @@ You get the order summary. Reply `yes` and you get the order number. The order a
 
 ## Before a real shop uses it
 - A real business phone number and a permanent token (System User in Meta Business Settings) instead of the test number and 24-hour token.
-- A fixed URL (named Cloudflare tunnel or a small server) instead of the quick tunnel.
+- A server that is always on (the tunnel here runs from a PC).
 - Check Meta's `X-Hub-Signature-256` header with the app secret so only Meta can call the webhook.

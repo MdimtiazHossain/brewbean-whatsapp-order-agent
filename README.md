@@ -5,7 +5,7 @@
 
 ![WhatsApp order demo](docs/whatsapp-order-demo.gif)
 
-*Replay of a real conversation from test run 3. Brew & Bean is a made-up demo shop; the customers are made up too.*
+*Live demo store with chat: https://demo.askmih.com · Replay of a real conversation from test run 3. Brew & Bean is a made-up demo shop; the customers are made up too.*
 
 ## What it does
 
@@ -78,7 +78,7 @@ Run it yourself: `python tests/run_tests.py` (n8n running, workflows published).
    `curl -X POST localhost:5678/webhook/bb-wa-order -H "content-type: application/json" -d "{\"phone\":\"8801700000001\",\"text\":\"2 ta Colombia filter grind chai. Rafi, House 12 Road 5 Dhanmondi Dhaka\"}"`
 5. Connect a WhatsApp number: [docs/whatsapp-setup.md](docs/whatsapp-setup.md) (free Meta test number, about 15 minutes).
 
-**Before a real shop goes live:** permanent token and real business number, a fixed URL instead of a quick tunnel, check Meta's `X-Hub-Signature-256` signature, and connect `bbd_orders` to the shop's real order system (Shopify, WooCommerce or a Google Sheet).
+**Before a real shop goes live:** permanent token and real business number, an always-on server (the demo tunnel runs from a PC), check Meta's `X-Hub-Signature-256` signature, and connect `bbd_orders` to the shop's real order system (Shopify, WooCommerce or a Google Sheet).
 
 ## Part of the Brew & Bean AI toolkit
 
