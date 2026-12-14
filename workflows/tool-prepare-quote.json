@@ -1,0 +1,362 @@
+{
+  "id": "BbdToolQuote0001",
+  "name": "BBD tool - prepare_quote",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "phone"
+            },
+            {
+              "name": "customer_name"
+            },
+            {
+              "name": "address"
+            },
+            {
+              "name": "zone"
+            },
+            {
+              "name": "items_json"
+            }
+          ]
+        }
+      },
+      "name": "Start",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "88529341-e778-55a0-b9a6-208863952631"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "tiQVuazSjCrxYe9r",
+          "mode": "list",
+          "cachedResultName": "bbd_products",
+          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/tiQVuazSjCrxYe9r"
+        },
+        "returnAll": true
+      },
+      "name": "Get products",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "id": "234aef6e-c112-5f6b-9cd5-705c6cf6ff9a"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst inp = $('Start').first().json;\nconst products = $input.all().map(i => i.json).filter(p => p.sku);\nconst fail = (error) => [{ json: { ok: false, error } }];\nconst ZONES = { inside_dhaka: 70, dhaka_suburbs: 100, outside_dhaka: 130 };\nconst GRINDS = ['whole bean', 'filter', 'espresso', 'french press'];\n\nlet items;\ntry { items = typeof inp.items_json === 'string' ? JSON.parse(inp.items_json) : inp.items_json; }\ncatch (e) { return fail('items_json is not valid JSON. Send a list like [{\"sku\":\"BBD-COL-250\",\"qty\":2,\"grind\":\"filter\"}].'); }\nif (!Array.isArray(items) || items.length === 0) return fail('No items. Ask the customer what they want to order.');\nif (!(inp.zone in ZONES)) return fail('zone must be inside_dhaka, dhaka_suburbs or outside_dhaka. Ask for the area if unsure.');\nif (!inp.customer_name || String(inp.customer_name).trim().length < 2) return fail('Customer name is missing. Ask for it.');\nif (!inp.address || String(inp.address).trim().length < 8) return fail('Full delivery address is missing (house/road, area, city). Ask for it.');\n\nconst lines = [];\nconst seen = {};\nfor (const it of items) {\n  const p = products.find(x => x.sku === String(it.sku || '').trim().toUpperCase());\n  if (!p) return fail(`Unknown sku \"${it.sku}\". Use list_products to find the right sku.`);\n  const qty = Number(it.qty);\n  if (!Number.isInteger(qty) || qty < 1) return fail(`Quantity for ${p.name} must be a whole number of at least 1.`);\n  seen[p.sku] = (seen[p.sku] || 0) + qty;\n  if (seen[p.sku] > 20) return fail(`More than 20 of ${p.name} is a wholesale order. Tell the customer the team will contact them.`);\n  if (Number(p.stock) < seen[p.sku]) {\n    return fail(Number(p.stock) === 0 ? `${p.name} is out of stock. Suggest another coffee.`\n                                     : `Only ${p.stock} of ${p.name} left. Ask if they want ${p.stock}.`);\n  }\n  let grind = 'not applicable';\n  if (p.grind_options !== 'not applicable') {\n    grind = String(it.grind || '').trim().toLowerCase();\n    if (!GRINDS.includes(grind)) return fail(`Grind for ${p.name} is missing or unknown. Ask: whole bean, filter, espresso or french press?`);\n  }\n  lines.push({ sku: p.sku, name: p.name, size: p.size, grind, qty, unit_bdt: Number(p.price_bdt), line_bdt: qty * Number(p.price_bdt) });\n}\nconst subtotal = lines.reduce((s, l) => s + l.line_bdt, 0);\nconst delivery = subtotal >= 3000 ? 0 : ZONES[inp.zone];\nconst total = subtotal + delivery;\nconst now = Date.now();\nconst quote_id = 'Q' + now.toString(36).toUpperCase();\nconst itemText = lines.map(l => `${l.qty} x ${l.name} ${l.size}${l.grind !== 'not applicable' ? ' (' + l.grind + ')' : ''} = ${l.line_bdt} tk`).join('\\n');\nconst summary = `${itemText}\\nSubtotal: ${subtotal} tk\\nDelivery: ${delivery === 0 ? 'free' : delivery + ' tk'}\\nTotal: ${total} tk (cash on delivery)\\nName: ${String(inp.customer_name).trim()}\\nAddress: ${String(inp.address).trim()}`;\nreturn [{ json: { ok: true, quote_id, phone: String(inp.phone), customer_name: String(inp.customer_name).trim(),\n  address: String(inp.address).trim(), zone: inp.zone, items_json: JSON.stringify(lines), subtotal_bdt: subtotal,\n  delivery_bdt: delivery, total_bdt: total, status: 'pending', created_ms: now, summary } }];\n"
+      },
+      "name": "Calculate quote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "eb3dfe1c-a112-5cba-8ad5-9eb2365c163c"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ok",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Quote OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "4e865cd7-ca77-50f4-ad1a-9c139c1b19ba"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "0hnihkV83mRmnHQ7",
+          "mode": "list",
+          "cachedResultName": "bbd_quotes",
+          "cachedResultUrl": "/projects/oNbRr40kwHZhz0fP/datatables/0hnihkV83mRmnHQ7"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "quote_id": "={{ $json.quote_id }}",
+            "phone": "={{ $json.phone }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "address": "={{ $json.address }}",
+            "zone": "={{ $json.zone }}",
+            "items_json": "={{ $json.items_json }}",
+            "subtotal_bdt": "={{ $json.subtotal_bdt }}",
+            "delivery_bdt": "={{ $json.delivery_bdt }}",
+            "total_bdt": "={{ $json.total_bdt }}",
+            "status": "={{ $json.status }}",
+            "created_ms": "={{ $json.created_ms }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "quote_id",
+              "displayName": "quote_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "address",
+              "displayName": "address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "zone",
+              "displayName": "zone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "items_json",
+              "displayName": "items_json",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subtotal_bdt",
+              "displayName": "subtotal_bdt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "delivery_bdt",
+              "displayName": "delivery_bdt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total_bdt",
+              "displayName": "total_bdt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_ms",
+              "displayName": "created_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "name": "Save quote",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -100
+      ],
+      "id": "f8bafbe1-2405-5878-a47e-a5c4e9653fe7"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r",
+              "name": "response",
+              "type": "string",
+              "value": "=QUOTE {{ $('Calculate quote').item.json.quote_id }} saved.\n{{ $('Calculate quote').item.json.summary }}\n\nShow this summary to the customer and ask them to confirm (yes/no). Do NOT call confirm_order in this same reply."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Quote result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        -100
+      ],
+      "id": "867649f3-4ef1-52d5-bbce-263ce50e25c8"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r",
+              "name": "response",
+              "type": "string",
+              "value": "=NOT SAVED: {{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Problem result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        100
+      ],
+      "id": "3998910f-8b68-566a-ac89-b09f41039c87"
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Get products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get products": {
+      "main": [
+        [
+          {
+            "node": "Calculate quote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate quote": {
+      "main": [
+        [
+          {
+            "node": "Quote OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quote OK?": {
+      "main": [
+        [
+          {
+            "node": "Save quote",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Problem result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save quote": {
+      "main": [
+        [
+          {
+            "node": "Quote result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka",
+    "errorWorkflow": "lfQDp6PwZVXho4Sl"
+  },
+  "active": false,
+  "pinData": {}
+}

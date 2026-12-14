@@ -1,0 +1,297 @@
+{
+  "id": "BbdWhatsAppLink1",
+  "name": "Brew & Bean Dhaka - WhatsApp link (Meta Cloud API)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "bb-whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Meta verifies the webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        -200
+      ],
+      "id": "a5c125aa-5e13-566e-84e1-2f76302457ce",
+      "webhookId": "bb-whatsapp-get-0000-000000000001"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "v",
+              "name": "verify_token",
+              "type": "string",
+              "value": "brewbean-demo-verify"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Verify token",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        -200
+      ],
+      "id": "b89b7e0c-3964-59f5-a790-2790ce2f369d"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p",
+              "name": "phone_number_id",
+              "type": "string",
+              "value": "PASTE_YOUR_PHONE_NUMBER_ID"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "fdf25faf-b0a9-58de-a712-cd90b6db3014"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "t",
+              "leftValue": "={{ $('Meta verifies the webhook').item.json.query['hub.verify_token'] }}",
+              "rightValue": "={{ $json.verify_token }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Token matches?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        -200
+      ],
+      "id": "6d518a20-7555-58c5-8f4e-eb298c5b666b"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $('Meta verifies the webhook').item.json.query['hub.challenge'] }}",
+        "options": {}
+      },
+      "name": "Send challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        -280
+      ],
+      "id": "f3229585-110a-5f73-8e61-de6b3935ffe3"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "forbidden",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "name": "Wrong token",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        -120
+      ],
+      "id": "733f75c4-d93c-53c3-94fa-d28b224509a3"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bb-whatsapp",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "WhatsApp message in",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0d97a665-6455-5ce4-a07e-2912d2af6c3d",
+      "webhookId": "bb-whatsapp-post-000-000000000001"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Meta sends one webhook call per event. Keep only real customer messages (skip delivery/read statuses).\nconst out = [];\nfor (const item of $('WhatsApp message in').all()) {\n  for (const entry of item.json.body?.entry || []) {\n    for (const change of entry.changes || []) {\n      const v = change.value || {};\n      const names = Object.fromEntries((v.contacts || []).map(c => [c.wa_id, c.profile?.name || '']));\n      for (const m of v.messages || []) {\n        const text = m.type === 'text' ? m.text?.body\n          : m.type === 'button' ? m.button?.text\n          : m.type === 'interactive' ? (m.interactive?.button_reply?.title || m.interactive?.list_reply?.title)\n          : '';\n        out.push({ json: { phone: m.from, name: names[m.from] || '', text: text || '', supported: Boolean(text) } });\n      }\n    }\n  }\n}\nreturn out;\n"
+      },
+      "name": "Read message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "c39f7ccd-a1e2-526b-81b2-894e05cdb0cd"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/bb-wa-order",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ phone: $json.phone, name: $json.name, text: $json.supported ? $json.text : '(customer sent a photo, voice note or file)' }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "name": "Ask the order agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "612f6566-10ae-5313-aa58-04321edbf718"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "messagingProduct": "whatsapp",
+        "phoneNumberId": "={{ $('Settings').first().json.phone_number_id }}",
+        "recipientPhoneNumber": "={{ $('Read message').item.json.phone }}",
+        "messageType": "text",
+        "textBody": "={{ $json.reply }}",
+        "additionalFields": {}
+      },
+      "name": "Send WhatsApp reply",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "id": "2cffb8cd-2482-5870-bc12-fd24b4c9b438"
+    }
+  ],
+  "connections": {
+    "Meta verifies the webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify token": {
+      "main": [
+        [
+          {
+            "node": "Token matches?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp message in": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Read message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token matches?": {
+      "main": [
+        [
+          {
+            "node": "Send challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wrong token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read message": {
+      "main": [
+        [
+          {
+            "node": "Ask the order agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the order agent": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka",
+    "errorWorkflow": "lfQDp6PwZVXho4Sl"
+  },
+  "active": false,
+  "pinData": {}
+}
