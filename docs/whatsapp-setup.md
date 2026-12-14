@@ -30,12 +30,18 @@ The agent already runs in n8n. These steps only connect a WhatsApp number to it.
    - Click **Verify and save**. (n8n answers Meta's check automatically.)
 3. Under **Webhook fields**, click **Subscribe** next to **messages**.
 
-## 5. Test
+## 5. Switch the app to Live (needed for real messages)
+While the Meta app is in **Development** mode, Meta only sends the dashboard's test events, not real WhatsApp messages.
+1. **App settings > Basic** > Privacy Policy URL: `https://github.com/MdimtiazHossain/brewbean-whatsapp-order-agent/blob/main/docs/privacy.md` > Save.
+2. At the top, switch **App Mode** from Development to **Live**. (No App Review is needed for this.)
+
+## 6. Test
 Send to the test number from your WhatsApp: `2 ta Colombia filter grind chai. Ami Rafi, House 12 Road 5 Dhanmondi Dhaka`
 You get the order summary. Reply `yes` and you get the order number. The order appears in the n8n data table `bbd_orders`, and the owner gets a Telegram alert.
 
 ## If something doesn't work
 - **Verify and save fails:** tunnel not running, or the link changed (a quick tunnel gets a new link on every restart; update the Callback URL).
+- **No reply and no new execution in n8n:** the app is still in Development mode (step 5). In Configuration > Webhook fields, the **Test** button next to `messages` should create an execution in n8n; if it does, the link works.
 - **No reply on WhatsApp:** token expired (generate a new one and paste it in the n8n credential), or your number isn't in the **To** list.
 - **Reply only after 24 hours of silence fails:** WhatsApp lets a business send free text only within 24 hours of the customer's last message. That is a WhatsApp rule.
 
